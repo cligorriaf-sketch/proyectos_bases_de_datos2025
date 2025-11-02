@@ -53,9 +53,17 @@ if prompt:
             try:
                 agent = get_agent()
                 respuesta = agent.run(prompt)
+                sql_query = agent.get_last_sql_query() if hasattr(agent, 'get_last_sql_query') else None
+                
+                # Agregar la consulta SQL a la respuesta si está disponible
+                if sql_query:
+                    respuesta_completa = f"**🔍 Consulta SQL ejecutada:**\n\n```sql\n{sql_query}\n```\n\n---\n\n**Respuesta:**\n\n{respuesta}"
+                else:
+                    respuesta_completa = f"**⚠️ No se pudo capturar la consulta SQL**\n\n---\n\n**Respuesta:**\n\n{respuesta}"
+                
             except Exception as e:
-                respuesta = f"⚠️ Error al procesar la consulta: {e}"
-            st.markdown(respuesta)
-    st.session_state.messages.append(("assistant", respuesta))
+                respuesta_completa = f"⚠️ Error al procesar la consulta: {e}"
+            st.markdown(respuesta_completa)
+    st.session_state.messages.append(("assistant", respuesta_completa))
 
 

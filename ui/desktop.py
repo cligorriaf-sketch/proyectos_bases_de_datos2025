@@ -2,7 +2,7 @@ import sys
 import os
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk, messagebox, font
+from tkinter import ttk, messagebox
 from threading import Thread
 
 # Asegurar que el directorio raíz del proyecto esté en PYTHONPATH
@@ -40,7 +40,6 @@ class DatabaseAgentApp(tk.Tk):
 
         self.agent = None
         self.conversations = []  # Lista para almacenar conversaciones
-        self.current_conversation_index = -1
         
         # Configurar estilo moderno
         self.style = ttk.Style()
@@ -100,7 +99,7 @@ class DatabaseAgentApp(tk.Tk):
         )
         title_label.pack(side=tk.LEFT)
         
-        # Botones de acción (Limpiar, Copiar, Editar, Eliminar)
+        # Botones de acción
         actions_frame = tk.Frame(header_frame, bg='#1e1e2e')
         actions_frame.pack(side=tk.LEFT, padx=(30, 0))
         
@@ -120,38 +119,6 @@ class DatabaseAgentApp(tk.Tk):
         )
         clear_btn.pack(side=tk.LEFT, padx=(0, 5))
         
-        copy_btn = tk.Button(
-            actions_frame,
-            text="Copiar",
-            command=self.copy_chat,
-            font=('Segoe UI', 9),
-            bg='#45475a',
-            fg='#cdd6f4',
-            activebackground='#585b70',
-            activeforeground='#cdd6f4',
-            relief=tk.FLAT,
-            cursor='hand2',
-            padx=10,
-            pady=5
-        )
-        copy_btn.pack(side=tk.LEFT, padx=(0, 5))
-        
-        edit_btn = tk.Button(
-            actions_frame,
-            text="Editar",
-            command=self.edit_selected,
-            font=('Segoe UI', 9),
-            bg='#45475a',
-            fg='#cdd6f4',
-            activebackground='#585b70',
-            activeforeground='#cdd6f4',
-            relief=tk.FLAT,
-            cursor='hand2',
-            padx=10,
-            pady=5
-        )
-        edit_btn.pack(side=tk.LEFT, padx=(0, 5))
-        
         delete_btn = tk.Button(
             actions_frame,
             text="Eliminar",
@@ -166,7 +133,24 @@ class DatabaseAgentApp(tk.Tk):
             padx=10,
             pady=5
         )
-        delete_btn.pack(side=tk.LEFT)
+        delete_btn.pack(side=tk.LEFT, padx=(0, 5))
+        
+        # Botón para gestionar datos de la base de datos
+        manage_data_btn = tk.Button(
+            actions_frame,
+            text="Gestionar Datos",
+            command=self.open_data_manager,
+            font=('Segoe UI', 9, 'bold'),
+            bg='#a6e3a1',
+            fg='#1e1e2e',
+            activebackground='#94e2d5',
+            activeforeground='#1e1e2e',
+            relief=tk.FLAT,
+            cursor='hand2',
+            padx=10,
+            pady=5
+        )
+        manage_data_btn.pack(side=tk.LEFT)
         
         self.status_var = tk.StringVar(value="Inicializando agente...")
         status_label = tk.Label(
@@ -374,167 +358,41 @@ Soluciones:
         self.output.insert(tk.END, "Tu: ", "user_tag")
         self.output.insert(tk.END, f"{question}\n\n", "user_text")
         
-        # Mostrar consulta SQL si está disponible
+        self.output.insert(tk.END, "🔍 Consulta SQL ejecutada:\n", "sql_tag")
         if sql_query:
-            self.output.insert(tk.END, "Consulta SQL ejecutada:\n", "sql_tag")
-            self.output.insert(tk.END, f"```sql\n{sql_query}\n```\n\n", "sql_text")
+            formatted_sql = self._format_sql_query(sql_query)
+            self.output.insert(tk.END, f"{formatted_sql}\n\n", "sql_text")
+        else:
+            self.output.insert(tk.END, "⚠️ No se pudo capturar la consulta SQL ejecutada\n\n", "sql_warning")
         
-        # Formatear respuesta si es tabla
         formatted_answer = self._format_table_output(answer)
         
-        # Insertar respuesta del agente con formato mejorado
         self.output.insert(tk.END, "Respuesta:\n", "agent_tag")
         self.output.insert(tk.END, f"{formatted_answer}\n\n", "agent_text")
         self.output.insert(tk.END, "─" * 80 + "\n\n", "separator")
         
-        # Guardar índice final de la conversación
         conversation['end_index'] = self.output.index(tk.END)
         self.conversations.append(conversation)
-        self.current_conversation_index = len(self.conversations) - 1
-        
-        # Configurar colores por tags
         self.output.tag_config("user_tag", foreground="#89b4fa", font=('Segoe UI', 10, 'bold'))
         self.output.tag_config("user_text", foreground="#cdd6f4", font=('Segoe UI', 10))
         self.output.tag_config("sql_tag", foreground="#f9e2af", font=('Segoe UI', 10, 'bold'))
-        self.output.tag_config("sql_text", foreground="#fab387", font=('Consolas', 10))
+        self.output.tag_config("sql_text", foreground="#fab387", font=('Consolas', 10), background="#2a2a3a")
+        self.output.tag_config("sql_warning", foreground="#f38ba8", font=('Segoe UI', 9, 'italic'))
         self.output.tag_config("agent_tag", foreground="#a6e3a1", font=('Segoe UI', 10, 'bold'))
         self.output.tag_config("agent_text", foreground="#bac2de", font=('Consolas', 10))
         self.output.tag_config("separator", foreground="#45475a", font=('Consolas', 9))
-        
-        self.output.see(tk.END)
-        self.input_var.set("")
-        self.status_var.set("Listo - Escribe otra pregunta")
+    
+    def _format_sql_query(self, sql: str) -> str:
+        """Formatea la consulta SQL para mejor legibilidad."""
+        if not sql:
+            return ""
+        return f"```sql\n{sql.strip()}\n```"
     
     def clear_chat(self) -> None:
         """Limpiar el área de conversación"""
         self.output.delete('1.0', tk.END)
         self.conversations.clear()
-        self.current_conversation_index = -1
         messagebox.showinfo("Limpiado", "La conversación ha sido limpiada")
-    
-    def copy_chat(self) -> None:
-        """Copiar todo el contenido del chat al portapapeles"""
-        try:
-            content = self.output.get('1.0', tk.END)
-            if content.strip():
-                self.clipboard_clear()
-                self.clipboard_append(content)
-                messagebox.showinfo("Copiado", "Conversación copiada al portapapeles")
-            else:
-                messagebox.showwarning("Vacío", "No hay contenido para copiar")
-        except Exception as e:
-            messagebox.showerror("Error", f"No se pudo copiar: {e}")
-    
-    def edit_selected(self) -> None:
-        """Editar la conversación seleccionada"""
-        if not self.conversations:
-            messagebox.showwarning("Sin conversaciones", "No hay conversaciones para editar")
-            return
-        
-        # Crear ventana de edición
-        edit_window = tk.Toplevel(self)
-        edit_window.title("Editar Conversación")
-        edit_window.geometry("600x400")
-        edit_window.configure(bg='#1e1e2e')
-        edit_window.transient(self)
-        edit_window.grab_set()
-        
-        # Centrar la ventana
-        edit_window.geometry("+%d+%d" % (self.winfo_rootx() + 50, self.winfo_rooty() + 50))
-        
-        # Frame principal
-        main_frame = tk.Frame(edit_window, bg='#1e1e2e', padx=20, pady=20)
-        main_frame.pack(fill=tk.BOTH, expand=True)
-        
-        # Seleccionar conversación
-        tk.Label(main_frame, text="Seleccionar conversación:", 
-                font=('Segoe UI', 12, 'bold'), bg='#1e1e2e', fg='#cdd6f4').pack(anchor=tk.W)
-        
-        conversation_var = tk.StringVar()
-        conversation_listbox = tk.Listbox(main_frame, 
-                                        font=('Consolas', 10),
-                                        bg='#313244', fg='#cdd6f4',
-                                        selectbackground='#45475a',
-                                        height=8)
-        conversation_listbox.pack(fill=tk.BOTH, expand=True, pady=(5, 10))
-        
-        # Llenar lista de conversaciones
-        for i, conv in enumerate(self.conversations):
-            preview = conv['question'][:50] + "..." if len(conv['question']) > 50 else conv['question']
-            conversation_listbox.insert(tk.END, f"{i+1}. {preview}")
-        
-        # Campos de edición
-        tk.Label(main_frame, text="Pregunta:", 
-                font=('Segoe UI', 10, 'bold'), bg='#1e1e2e', fg='#cdd6f4').pack(anchor=tk.W, pady=(10, 5))
-        
-        question_entry = tk.Entry(main_frame, 
-                                font=('Segoe UI', 10),
-                                bg='#313244', fg='#cdd6f4',
-                                insertbackground='#89b4fa',
-                                relief=tk.FLAT)
-        question_entry.pack(fill=tk.X, pady=(0, 10))
-        
-        tk.Label(main_frame, text="Respuesta:", 
-                font=('Segoe UI', 10, 'bold'), bg='#1e1e2e', fg='#cdd6f4').pack(anchor=tk.W)
-        
-        answer_text = tk.Text(main_frame, 
-                            font=('Consolas', 10),
-                            bg='#313244', fg='#cdd6f4',
-                            insertbackground='#89b4fa',
-                            height=6, relief=tk.FLAT)
-        answer_text.pack(fill=tk.BOTH, expand=True, pady=(5, 10))
-        
-        # Función para cargar conversación seleccionada
-        def load_conversation(event=None):
-            selection = conversation_listbox.curselection()
-            if selection:
-                index = selection[0]
-                conv = self.conversations[index]
-                question_entry.delete(0, tk.END)
-                question_entry.insert(0, conv['question'])
-                answer_text.delete('1.0', tk.END)
-                answer_text.insert('1.0', conv['answer'])
-        
-        conversation_listbox.bind('<<ListboxSelect>>', load_conversation)
-        
-        # Botones
-        button_frame = tk.Frame(main_frame, bg='#1e1e2e')
-        button_frame.pack(fill=tk.X, pady=(10, 0))
-        
-        def save_changes():
-            selection = conversation_listbox.curselection()
-            if not selection:
-                messagebox.showwarning("Sin selección", "Selecciona una conversación para editar")
-                return
-            
-            index = selection[0]
-            new_question = question_entry.get().strip()
-            new_answer = answer_text.get('1.0', tk.END).strip()
-            
-            if not new_question or not new_answer:
-                messagebox.showwarning("Campos vacíos", "La pregunta y respuesta no pueden estar vacías")
-                return
-            
-            # Actualizar conversación
-            self.conversations[index]['question'] = new_question
-            self.conversations[index]['answer'] = new_answer
-            
-            # Reconstruir el chat
-            self._rebuild_chat()
-            edit_window.destroy()
-            messagebox.showinfo("Guardado", "Conversación actualizada correctamente")
-        
-        save_btn = tk.Button(button_frame, text="Guardar", command=save_changes,
-                           font=('Segoe UI', 10, 'bold'),
-                           bg='#89b4fa', fg='#1e1e2e',
-                           relief=tk.FLAT, padx=20, pady=5)
-        save_btn.pack(side=tk.LEFT, padx=(0, 10))
-        
-        cancel_btn = tk.Button(button_frame, text="Cancelar", command=edit_window.destroy,
-                             font=('Segoe UI', 10),
-                             bg='#45475a', fg='#cdd6f4',
-                             relief=tk.FLAT, padx=20, pady=5)
-        cancel_btn.pack(side=tk.LEFT)
     
     def delete_selected(self) -> None:
         """Eliminar conversación seleccionada"""
@@ -617,6 +475,13 @@ Soluciones:
         for conv in self.conversations:
             self._append_answer(conv['question'], conv['answer'], conv['sql_query'])
     
+    def open_data_manager(self) -> None:
+        """Abrir ventana de gestión de datos CRUD"""
+        try:
+            from ui.data_manager_window import DataManagerWindow
+            manager_window = DataManagerWindow(self)
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo abrir el gestor de datos: {e}")
 
 
 if __name__ == "__main__":
